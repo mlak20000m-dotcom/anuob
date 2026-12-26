@@ -19,8 +19,6 @@ TARGET_CHANNEL = "aljnoubvoice"
 START_AFTER_POST_ID = 9766
 SCHEDULE_PATH = os.path.join(STATE_DIR, "schedule.json")
 TOTAL_PASSES = 4
-PASS_GAP = 3 * 60 * 60
-EARLY_TOLERANCE = 5 * 60  # cron never fires at the exact same second
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 "
                   "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
@@ -163,13 +161,10 @@ def main():
         log(f"❌ تعذر سحب الروابط الجديدة ({type(error).__name__}: {error})")
         result = 1
 
-    now = time.time()
-    due = sorted(
-        (link for link, item in schedule.items() if item["next"] <= now + EARLY_TOLERANCE),
-        key=post_id, reverse=True,
-    )
+    # One pass per link per run; no waiting time beyond the next run.
+    due = sorted(schedule, key=post_id, reverse=True)
     if not due:
-        log("💤 لا توجد روابط مستحقة الآن.")
+        log("💤 لا توجد روابط للتنفيذ.")
         return result
 
     try:
@@ -178,10 +173,10 @@ def main():
         log(f"❌ تحقق من أسرار الحسابات: {error}")
         return 1
 
-    # The three first passes of a link always use three different accounts.
+    # A link moves to the next account each run: 1, 2, 3, then 1 again.
     groups = {}
     for link in due:
-        index = (post_id(link) + schedule[link]["done"]) % len(accounts)
+        index = schedule[link]["done"] % len(accounts)
         groups.setdefault(index, []).append(link)
 
     for index, links in sorted(groups.items()):
@@ -194,7 +189,6 @@ def main():
                     turn = item["done"] + 1
                     # Recorded before sending: a pass is never paid for twice.
                     item["done"] = turn
-                    item["next"] = int(time.time()) + PASS_GAP
                     if turn >= TOTAL_PASSES:
                         del schedule[link]
                     save_schedule(schedule)
