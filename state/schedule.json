@@ -1,9 +1,13 @@
 {
  "https://t.me/aljnoubvoice/9785": {
-  "done": 1,
+  "done": 2,
   "next": 0
  },
  "https://t.me/aljnoubvoice/9784": {
+  "done": 2,
+  "next": 0
+ },
+ "https://t.me/aljnoubvoice/9786": {
   "done": 1,
   "next": 0
  }
